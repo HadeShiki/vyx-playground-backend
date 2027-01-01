@@ -1,19 +1,35 @@
+# Vyx compiler source is pinned to a fixed commit so repeated builds use the same code.
+ARG VYX_REPO=https://github.com/HadeShiki/Vyx-Programming-Language.git
+ARG VYX_COMMIT=4f5595b4befa7e6b0741b740c7940925fbe12f6e
+
 FROM node:22-bookworm AS build
+ARG VYX_REPO
+ARG VYX_COMMIT
+
+# Vyx requires CMake 3.28+ (Debian bookworm ships 3.25), Ninja, a C++20 compiler,
+# git to fetch the pinned source, and Vulkan headers for the runtime link step.
 RUN apt-get update && apt-get install -y --no-install-recommends ninja-build g++ libvulkan-dev git ca-certificates curl && rm -rf /var/lib/apt/lists/*
 RUN curl -fsSL https://github.com/Kitware/CMake/releases/download/v3.31.6/cmake-3.31.6-linux-x86_64.tar.gz | tar -xz -C /usr/local --strip-components=1
-RUN git clone --depth 1 https://github.com/HadeShiki/Vyx-Programming-Language.git /src
+
+# Fetch exactly the pinned commit, not the moving master branch.
+RUN git init /src \
+ && git -C /src remote add origin "${VYX_REPO}" \
+ && git -C /src fetch --depth 1 origin "${VYX_COMMIT}" \
+ && git -C /src checkout FETCH_HEAD
+
 WORKDIR /src
-RUN sed -i 's/ -march=native//g' CMakeLists.txt
-RUN sed -i 's/if(zstd_FOUND)/if(FALSE)/' CMakeLists.txt
-RUN sed -i 's|target_link_libraries(vyxrt PUBLIC m ${CMAKE_DL_LIBS})|target_link_libraries(vyxrt PUBLIC m ${CMAKE_DL_LIBS} vulkan)|' src/runtime/CMakeLists.txt
-RUN printf '#if !defined(_WIN32)\n#define CALLBACK\ntypedef long HRESULT;\ntypedef unsigned long WPARAM;\ntypedef long LRESULT;\ntypedef long LPARAM;\ntypedef unsigned int UINT;\ntypedef void* HWND;\ntypedef void* HINSTANCE;\ntypedef void ID3DBlob;\ntypedef struct GpuMesh GpuMesh;\n#endif\n' > /tmp/win_compat.h
-RUN sed -i '/#include "gfx_types.h"/r /tmp/win_compat.h' src/runtime/src/gfx/gfx_internal.h
-RUN sed -i 's|#include <windows.h>|#if defined(_WIN32)\n#include <windows.h>|' src/runtime/src/gfx/d3d11/d3d11_backend.c
-RUN sed -i 's|#include <d3dcompiler.h>|#include <d3dcompiler.h>\n#endif|' src/runtime/src/gfx/d3d11/d3d11_backend.c
+
+# Apply the Linux build fixes. See patches/linux-build.sh for the reason behind each edit.
+COPY patches/linux-build.sh /tmp/linux-build.sh
+RUN sh /tmp/linux-build.sh
+
+# _GNU_SOURCE exposes PTHREAD_MUTEX_RECURSIVE in glibc under strict C17/C++20 flags
+# (gc.c uses it). VYX_BUILD_TESTS/TOOLS are off because the server only needs `vyx`.
 RUN cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DVYX_BUILD_TESTS=OFF -DVYX_BUILD_TOOLS=OFF -DCMAKE_C_FLAGS=-D_GNU_SOURCE -DCMAKE_CXX_FLAGS=-D_GNU_SOURCE
 RUN cmake --build build --target vyx -j"$(nproc)"
 
 FROM node:22-bookworm-slim
+# libvulkan1 is needed because the Vyx runtime links against Vulkan symbols.
 RUN apt-get update && apt-get install -y --no-install-recommends libvulkan1 && rm -rf /var/lib/apt/lists/*
 COPY --from=build /src/build/vyx /usr/local/bin/vyx
 RUN chmod +x /usr/local/bin/vyx
