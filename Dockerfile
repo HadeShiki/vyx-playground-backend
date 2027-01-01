@@ -36,5 +36,7 @@ RUN chmod +x /usr/local/bin/vyx
 ENV VYX_BIN=/usr/local/bin/vyx HOST=0.0.0.0 PORT=8787
 WORKDIR /app
 COPY index.mjs ./index.mjs
+# Run as the unprivileged "node" user so ulimit -u limits all Vyx runs together.
+USER node
 EXPOSE 8787
 CMD ["node", "index.mjs"]

@@ -17,3 +17,31 @@ jobs:
           curl -fsS http://127.0.0.1:8787/health
           curl -fsS -X POST http://127.0.0.1:8787/api/run -H 'Content-Type: application/json' -d '{"code":"fn main() {\n    print(\"Hello, Vyx\");\n}"}'
           docker logs backend
+      - name: Security tests
+        run: |
+          set -eu
+          post() {
+            curl -sS -o /tmp/res.json -w '%{http_code}' -X POST http://127.0.0.1:8787/api/run \
+              -H 'Content-Type: application/json' --data-binary "$1"
+          }
+          status=$(post '{"code":"extern lib \"libc.so.6\" {\n    fn getpid() -> i64;\n}\n\nfn main() {\n    print(getpid());\n}\n"}')
+          echo "extern lib -> HTTP $status: $(cat /tmp/res.json)"
+          test "$status" = "400"
+          grep -q 'disabled' /tmp/res.json
+          status=$(post '{"code":"fn main() {\n    print(readFile(\"/etc/passwd\"));\n}\n"}')
+          echo "readFile -> HTTP $status: $(cat /tmp/res.json)"
+          test "$status" = "400"
+          grep -q 'disabled' /tmp/res.json
+          # Bypass the HTTP check and confirm the patched VM refuses the same code.
+          printf 'extern lib "libc.so.6" {\n    fn getpid() -> i64;\n}\n\nfn main() {\n    print(getpid());\n}\n' > /tmp/ffi.vyx
+          if docker run --rm -v /tmp/ffi.vyx:/tmp/ffi.vyx:ro vyx-playground-backend:test vyx run /tmp/ffi.vyx > /tmp/vyx-ffi.log 2>&1; then
+            echo 'FAIL: extern lib ran'; exit 1
+          fi
+          cat /tmp/vyx-ffi.log
+          grep -q 'disabled' /tmp/vyx-ffi.log
+          printf 'fn main() {\n    print(readFile("/etc/passwd"));\n}\n' > /tmp/fs.vyx
+          if docker run --rm -v /tmp/fs.vyx:/tmp/fs.vyx:ro vyx-playground-backend:test vyx run /tmp/fs.vyx > /tmp/vyx-fs.log 2>&1; then
+            echo 'FAIL: readFile ran'; exit 1
+          fi
+          cat /tmp/vyx-fs.log
+          grep -q 'disabled' /tmp/vyx-fs.log

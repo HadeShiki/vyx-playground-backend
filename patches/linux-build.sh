@@ -48,3 +48,31 @@ sed -i '/#include "gfx_types.h"/r /tmp/win_compat.h' src/runtime/src/gfx/gfx_int
 #    the file on Linux. The implementation below is already inside #if defined(_WIN32).
 sed -i 's|#include <windows.h>|#if defined(_WIN32)\n#include <windows.h>|' src/runtime/src/gfx/d3d11/d3d11_backend.c
 sed -i 's|#include <d3dcompiler.h>|#include <d3dcompiler.h>\n#endif|' src/runtime/src/gfx/d3d11/d3d11_backend.c
+
+# 6. Disable native code loading and filesystem access in the playground VM.
+#    Vyx can dlopen arbitrary libraries with `extern lib "..."`, load native modules,
+#    and call readFile/writeFile/fs_* builtins. These are disabled in the compiler here
+#    as a second layer (the Node server also rejects them before it spawns Vyx).
+sed -i '/^bool Vm::loadExternLibs(const std::vector<BytecodeModule::ExternLib>& libs, std::string& error) {/a\
+    (void)libs;\
+    error = "extern lib is disabled in the playground";\
+    return false;' src/vm/src/vm.cpp
+sed -i '/^bool Vm::loadNativeModule(const std::string& path, std::string& error) {/a\
+    (void)path;\
+    error = "native modules are disabled in the playground";\
+    return false;' src/vm/src/vm.cpp
+sed -i '/^        case Op::ReadFile: {/a\
+            return runtimeError("file access is disabled in the playground");' src/vm/src/vm.cpp
+sed -i '/^        case Op::WriteFile: {/a\
+            return runtimeError("file access is disabled in the playground");' src/vm/src/vm.cpp
+sed -i '/^static Value nativeFsListDir(int argc, const Value\* argv) {/a\
+    (void)argc; (void)argv; return Value(std::string("[]"));' src/vm/src/vm.cpp
+sed -i '/^static Value nativeFsReadFile(int argc, const Value\* argv) {/a\
+    (void)argc; (void)argv; return Value(std::string(""));' src/vm/src/vm.cpp
+sed -i '/^static Value nativeFsWriteFile(int argc, const Value\* argv) {/a\
+    (void)argc; (void)argv; return Value(0);' src/vm/src/vm.cpp
+sed -i '/^static Value nativeFsRemove(int argc, const Value\* argv) {/a\
+    (void)argc; (void)argv; return Value(0);' src/vm/src/vm.cpp
+sed -i '/^    registerNative("pack_standalone", \[\]\(int argc, const Value\* argv\) {/a\
+        (void)argc; (void)argv;\
+        return Value(static_cast<std::int64_t>(0));' src/vm/src/vm.cpp
