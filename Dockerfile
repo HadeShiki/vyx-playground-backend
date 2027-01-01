@@ -37,7 +37,10 @@ RUN chmod +x /usr/local/bin/vyx
 ENV VYX_BIN=/usr/local/bin/vyx HOST=0.0.0.0 PORT=8787
 WORKDIR /app
 COPY index.mjs ./index.mjs
-# Run as the unprivileged "node" user so ulimit -u limits all Vyx runs together.
-USER node
+# Run as a dedicated high UID so RLIMIT_NPROC (ulimit -u) only counts this service
+# and does not collide with other containers sharing UID 1000 on the same host.
+RUN groupadd --system --gid 10001 vyx \
+ && useradd --system --uid 10001 --gid vyx --no-create-home --home-dir /app --shell /usr/sbin/nologin vyx
+USER vyx
 EXPOSE 8787
 CMD ["node", "index.mjs"]

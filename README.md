@@ -20,11 +20,11 @@ Point the docs playground at the deployed `/api/run` URL with `VYX_PLAYGROUND_AP
 
 The public playground runs untrusted code with several layers of protection:
 
-- The container runs as the unprivileged `node` user.
+- The container runs as a dedicated unprivileged user (UID 10001), so `ulimit -u` only counts this service's processes.
 - Each run gets these limits through `ulimit` before `vyx` starts:
   - memory: 256 MB address space (`MAX_MEMORY_KB`)
   - CPU time: 5 seconds (`MAX_CPU_SECONDS`)
-  - processes/threads: 64 for the service user (`MAX_PROCESSES`)
+  - processes/threads: 128 for the service user (`MAX_PROCESSES`)
   - file size: 1024 KB (`MAX_FILE_KB`)
   - open files: 64 (`MAX_OPEN_FILES`)
   - no core dumps

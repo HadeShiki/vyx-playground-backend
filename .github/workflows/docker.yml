@@ -15,7 +15,10 @@ jobs:
           docker run -d --name backend -p 8787:8787 vyx-playground-backend:test
           sleep 2
           curl -fsS http://127.0.0.1:8787/health
-          curl -fsS -X POST http://127.0.0.1:8787/api/run -H 'Content-Type: application/json' -d '{"code":"fn main() {\n    print(\"Hello, Vyx\");\n}"}'
+          curl -fsS -X POST http://127.0.0.1:8787/api/run -H 'Content-Type: application/json' --data-binary '{"code":"fn main() {\n    print(\"Hello, Vyx\");\n}"}' -o /tmp/hello.json
+          cat /tmp/hello.json
+          grep -q '"exitCode":0' /tmp/hello.json
+          grep -q 'Hello, Vyx' /tmp/hello.json
           docker logs backend
       - name: Security tests
         run: |
