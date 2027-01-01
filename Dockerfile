@@ -1,5 +1,5 @@
 FROM node:22-bookworm AS build
-RUN apt-get update && apt-get install -y --no-install-recommends ninja-build g++ git ca-certificates curl && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ninja-build g++ libvulkan-dev git ca-certificates curl && rm -rf /var/lib/apt/lists/*
 RUN curl -fsSL https://github.com/Kitware/CMake/releases/download/v3.31.6/cmake-3.31.6-linux-x86_64.tar.gz | tar -xz -C /usr/local --strip-components=1
 RUN git clone --depth 1 https://github.com/HadeShiki/Vyx-Programming-Language.git /src
 WORKDIR /src
