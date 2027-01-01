@@ -54,9 +54,10 @@ sed -i 's|#include <d3dcompiler.h>|#include <d3dcompiler.h>\n#endif|' src/runtim
 #    and call readFile/writeFile/fs_* builtins. These are disabled in the compiler here
 #    as a second layer (the Node server also rejects them before it spawns Vyx).
 sed -i '/^bool Vm::loadExternLibs(const std::vector<BytecodeModule::ExternLib>& libs, std::string& error) {/a\
-    (void)libs;\
-    error = "extern lib is disabled in the playground";\
-    return false;' src/vm/src/vm.cpp
+    if (!libs.empty()) {\
+        error = "extern lib is disabled in the playground";\
+        return false;\
+    }' src/vm/src/vm.cpp
 sed -i '/^bool Vm::loadNativeModule(const std::string& path, std::string& error) {/a\
     (void)path;\
     error = "native modules are disabled in the playground";\
