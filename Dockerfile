@@ -30,7 +30,8 @@ RUN cmake --build build --target vyx -j"$(nproc)"
 
 FROM node:22-bookworm-slim
 # libvulkan1 is needed because the Vyx runtime links against Vulkan symbols.
-RUN apt-get update && apt-get install -y --no-install-recommends libvulkan1 && rm -rf /var/lib/apt/lists/*
+# bash is used by the runner to apply ulimit (memory/CPU/process/file limits) per run.
+RUN apt-get update && apt-get install -y --no-install-recommends libvulkan1 bash && rm -rf /var/lib/apt/lists/*
 COPY --from=build /src/build/vyx /usr/local/bin/vyx
 RUN chmod +x /usr/local/bin/vyx
 ENV VYX_BIN=/usr/local/bin/vyx HOST=0.0.0.0 PORT=8787

@@ -115,7 +115,7 @@ function killTree(child) {
   }
 }
 
-// Runs the compiler through /bin/sh so ulimit applies to the whole process tree.
+// Runs the compiler through /bin/bash so ulimit (including -u) applies to the process tree.
 // The process group is killed on timeout or output overflow.
 function spawnVyx(file, dir) {
   if (process.platform === 'win32') {
@@ -134,7 +134,7 @@ function spawnVyx(file, dir) {
     `ulimit -n ${MAX_OPEN_FILES}`,
     'ulimit -c 0',
   ].join(' || exit 126; ');
-  return spawn('/bin/sh', ['-c', `${limits} || exit 126; exec "$0" run "$1"`, VYX_BIN, file], {
+  return spawn('/bin/bash', ['-c', `${limits} || exit 126; exec "$0" run "$1"`, VYX_BIN, file], {
     cwd: dir,
     // Minimal environment: do not expose server secrets to user code.
     env: {
