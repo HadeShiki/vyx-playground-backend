@@ -4,6 +4,7 @@ RUN curl -fsSL https://github.com/Kitware/CMake/releases/download/v3.31.6/cmake-
 RUN git clone --depth 1 https://github.com/HadeShiki/Vyx-Programming-Language.git /src
 WORKDIR /src
 RUN sed -i 's/ -march=native//g' CMakeLists.txt
+RUN sed -i 's/if(zstd_FOUND)/if(FALSE)/' CMakeLists.txt
 RUN cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DVYX_BUILD_TESTS=OFF -DVYX_BUILD_TOOLS=OFF
 RUN cmake --build build --target vyx -j"$(nproc)"
 
