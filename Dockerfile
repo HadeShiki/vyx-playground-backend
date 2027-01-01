@@ -5,6 +5,19 @@ RUN git clone --depth 1 https://github.com/HadeShiki/Vyx-Programming-Language.gi
 WORKDIR /src
 RUN sed -i 's/ -march=native//g' CMakeLists.txt
 RUN sed -i 's/if(zstd_FOUND)/if(FALSE)/' CMakeLists.txt
+RUN printf '#if !defined(_WIN32)
+#define CALLBACK
+typedef long HRESULT;
+typedef unsigned long WPARAM;
+typedef long LRESULT;
+typedef unsigned int UINT;
+typedef void* HWND;
+typedef void* HINSTANCE;
+typedef void ID3DBlob;
+typedef struct GpuMesh GpuMesh;
+#endif
+' > /tmp/win_compat.h
+RUN sed -i '/#include "gfx_types.h"/r /tmp/win_compat.h' src/runtime/src/gfx/gfx_internal.h
 RUN cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DVYX_BUILD_TESTS=OFF -DVYX_BUILD_TOOLS=OFF -DCMAKE_C_FLAGS=-D_GNU_SOURCE -DCMAKE_CXX_FLAGS=-D_GNU_SOURCE
 RUN cmake --build build --target vyx -j"$(nproc)"
 
